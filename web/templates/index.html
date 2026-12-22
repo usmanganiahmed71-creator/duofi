@@ -300,6 +300,53 @@
 
         </div>
 
+        <!-- 1-Click Speed Boost Optimizer Card -->
+        <div class="glass-card boost-optimizer-card">
+          <div class="boost-opt-header">
+            <div>
+              <h4>Speed Boost Optimizer</h4>
+              <span class="chart-subtitle">Socket-level tuning &amp; browser parallel downloading to maximize dual-link speedup</span>
+            </div>
+            <button id="btn-speed-boost" class="btn btn-primary">1-Click Boost Speed</button>
+          </div>
+
+          <div class="boost-badges">
+            <div class="boost-status-pill active" id="badge-nodelay">
+              <span class="b-dot"></span>
+              <span>TCP_NODELAY: <strong>Active</strong></span>
+            </div>
+            <div class="boost-status-pill active" id="badge-buffers">
+              <span class="b-dot"></span>
+              <span>Socket Buffers: <strong id="badge-buffers-val">256 KB</strong></span>
+            </div>
+            <div class="boost-status-pill" id="badge-autotune">
+              <span class="b-dot"></span>
+              <span>Windows TCP Auto-Tuning: <strong id="badge-autotune-val">Checking...</strong></span>
+            </div>
+          </div>
+
+          <div id="boost-feedback" class="boost-feedback" style="display: none;"></div>
+
+          <div class="browser-flags-box">
+            <div class="browser-flags-intro">
+              <strong>Browser Parallel Downloading Tip:</strong>
+              <span>Enable this flag and relaunch your browser so single file downloads split across both Wi-Fi and Hotspot automatically:</span>
+            </div>
+            <div class="flag-list">
+              <div class="flag-item">
+                <span class="flag-browser">Chrome</span>
+                <code class="mono">chrome://flags/#enable-parallel-downloading</code>
+                <button class="btn-copy" data-copy="chrome://flags/#enable-parallel-downloading">Copy</button>
+              </div>
+              <div class="flag-item">
+                <span class="flag-browser">Edge</span>
+                <code class="mono">edge://flags/#enable-parallel-downloading</code>
+                <button class="btn-copy" data-copy="edge://flags/#enable-parallel-downloading">Copy</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
       </section>
 
       <!-- TAB 2: TURBO DOWNLOADER -->
@@ -381,12 +428,21 @@
       <section id="tab-benchmark" class="tab-panel">
         <div class="glass-card">
           <div class="tab-intro">
-            <h3>Live Connection Benchmark</h3>
-            <p>Measure throughput on Wi-Fi alone, Hotspot alone, and both bonded together to see your exact performance gain.</p>
+            <h3>Live Multi-Stream Connection Benchmark</h3>
+            <p>Runs parallel streams on Link 1 alone, Link 2 alone, and both bonded together simultaneously to saturate both pipes and measure the real throughput gain.</p>
           </div>
 
           <div class="benchmark-controls">
             <button id="btn-start-bench" class="btn btn-primary btn-lg">Run Speed Benchmark</button>
+            <div class="bench-stream-select">
+              <label for="bench-streams">Streams / Link:</label>
+              <select id="bench-streams" class="custom-select">
+                <option value="2">2 Streams</option>
+                <option value="4" selected>4 Streams (Recommended)</option>
+                <option value="6">6 Streams</option>
+                <option value="8">8 Streams (Max)</option>
+              </select>
+            </div>
             <span id="bench-phase-label" class="phase-lbl">Ready to test</span>
           </div>
 
@@ -422,6 +478,7 @@
                 <span id="bench-speed-combined">--</span>
                 <span class="unit">Mbps</span>
               </div>
+              <div class="bench-note" id="bench-mode-note"></div>
               <div class="bench-bar-track">
                 <div class="bench-bar-fill fill-combined" id="bench-bar-combined" style="width: 0%;"></div>
               </div>

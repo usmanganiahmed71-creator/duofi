@@ -73,13 +73,104 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const res = await fetch("/api/optimize_routes", { method: "POST" });
       const data = await res.json();
-      alert("Windows routing optimizations applied for multi-homing!");
+      const failed = (data.results || []).filter(r => !r.success);
+      if (failed.length === 0) {
+        alert("Windows WeakHost multi-homing routing applied successfully!");
+      } else {
+        alert("Some routing settings require running WiSolution as Administrator.\n" + failed.map(f => `${f.interface}: needs admin rights`).join("\n"));
+      }
     } catch (err) {
       alert("Note: Windows routing tune requires elevated permissions or was skipped.");
     } finally {
       btnOptimizeWin.disabled = false;
       btnOptimizeWin.textContent = "Tune Windows Routing";
     }
+  });
+
+  // 1-Click Speed Boost Optimizer
+  const btnSpeedBoost = document.getElementById("btn-speed-boost");
+  const badgeAutotune = document.getElementById("badge-autotune");
+  const badgeAutotuneVal = document.getElementById("badge-autotune-val");
+  const badgeBuffersVal = document.getElementById("badge-buffers-val");
+  const boostFeedback = document.getElementById("boost-feedback");
+
+  function renderAutotuneStatus(level, optimal, proxyTuning) {
+    if (proxyTuning && proxyTuning.buffer_size_kb && badgeBuffersVal) {
+      badgeBuffersVal.textContent = `${proxyTuning.buffer_size_kb} KB`;
+    }
+    if (badgeAutotune && badgeAutotuneVal) {
+      badgeAutotuneVal.textContent = level || "unknown";
+      badgeAutotune.classList.remove("active", "warn");
+      badgeAutotune.classList.add(optimal ? "active" : "warn");
+    }
+  }
+
+  async function loadSpeedBoostStatus() {
+    try {
+      const res = await fetch("/api/speed_boost/status");
+      const data = await res.json();
+      renderAutotuneStatus(data.tcp_autotuning, data.tcp_autotuning_optimal, data.proxy_tuning);
+    } catch (err) {
+      console.error("Speed boost status error:", err);
+    }
+  }
+
+  if (btnSpeedBoost) {
+    btnSpeedBoost.addEventListener("click", async () => {
+      btnSpeedBoost.disabled = true;
+      btnSpeedBoost.textContent = "Optimizing...";
+      try {
+        const res = await fetch("/api/speed_boost", { method: "POST" });
+        const data = await res.json();
+        renderAutotuneStatus(data.tcp_autotuning, data.tcp_autotuning_optimal, data.proxy_tuning);
+
+        if (boostFeedback) {
+          boostFeedback.style.display = "block";
+          boostFeedback.classList.remove("ok", "warn");
+          const lines = (data.actions || []).map(a =>
+            `${a.success ? "✓" : "⚠"} ${a.name}: ${a.success ? "Enabled" : (a.requires_admin ? "Run app as Administrator to apply" : a.message)}`
+          );
+          if (data.status === "success") {
+            boostFeedback.classList.add("ok");
+            boostFeedback.textContent = "All optimizations active! " + lines.join(" • ");
+          } else {
+            boostFeedback.classList.add("warn");
+            boostFeedback.textContent = lines.join(" • ");
+          }
+        }
+      } catch (err) {
+        if (boostFeedback) {
+          boostFeedback.style.display = "block";
+          boostFeedback.classList.add("warn");
+          boostFeedback.textContent = "Could not apply Windows optimizations: " + err;
+        }
+      } finally {
+        btnSpeedBoost.disabled = false;
+        btnSpeedBoost.textContent = "1-Click Boost Speed";
+      }
+    });
+  }
+
+  // Copy buttons for browser parallel downloading flags
+  document.querySelectorAll(".btn-copy").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const text = btn.getAttribute("data-copy");
+      try {
+        await navigator.clipboard.writeText(text);
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = "Copy"; }, 1400);
+      } catch (err) {
+        // Fallback selection copy
+        const temp = document.createElement("textarea");
+        temp.value = text;
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand("copy");
+        document.body.removeChild(temp);
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = "Copy"; }, 1400);
+      }
+    });
   });
 
   // Select Interface Dropdowns
@@ -418,13 +509,23 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Benchmark Tab logic
   const btnStartBench = document.getElementById("btn-start-bench");
+  const benchStreamsSelect = document.getElementById("bench-streams");
   const benchPhaseLabel = document.getElementById("bench-phase-label");
   let benchPollTimer = null;
 
   btnStartBench.addEventListener("click", async () => {
     btnStartBench.disabled = true;
+    const badge = document.getElementById("bench-boost-badge");
+    if (badge) badge.style.display = "none";
+    const modeNote = document.getElementById("bench-mode-note");
+    if (modeNote) modeNote.textContent = "";
+    const streams = benchStreamsSelect ? parseInt(benchStreamsSelect.value, 10) : 4;
     try {
-      const res = await fetch("/api/speedtest/start", { method: "POST" });
+      const res = await fetch("/api/speedtest/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ streams_per_link: streams })
+      });
       const data = await res.json();
       if (data.status !== "success") {
         alert(data.message);
@@ -433,7 +534,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       if (benchPollTimer) clearInterval(benchPollTimer);
-      benchPollTimer = setInterval(pollBenchStatus, 800);
+      benchPollTimer = setInterval(pollBenchStatus, 500);
 
     } catch (err) {
       console.error("Bench start error:", err);
@@ -452,26 +553,33 @@ document.addEventListener("DOMContentLoaded", () => {
       if (noteA) noteA.textContent = data.note_a ? `Status: ${data.note_a}` : "";
       const noteB = document.getElementById("bench-note-b");
       if (noteB) noteB.textContent = data.note_b ? `Status: ${data.note_b}` : "";
+      const modeNote = document.getElementById("bench-mode-note");
+      if (modeNote && data.mode_note) modeNote.textContent = data.mode_note;
 
-      if (data.status === "running_a" && data.current_speed_mbps > 0) {
-        document.getElementById("bench-speed-a").textContent = data.current_speed_mbps.toFixed(1);
-        document.getElementById("bench-bar-a").style.width = `${Math.min(100, (data.current_speed_mbps / 100) * 100)}%`;
-      } else if (data.speed_a_mbps > 0) {
-        document.getElementById("bench-speed-a").textContent = data.speed_a_mbps.toFixed(1);
-        document.getElementById("bench-bar-a").style.width = `${Math.min(100, (data.speed_a_mbps / 100) * 100)}%`;
+      const valA = data.speed_a_mbps || 0;
+      const valB = data.speed_b_mbps || 0;
+      const valC = data.speed_combined_mbps || 0;
+      const scaleMax = Math.max(10, valA, valB, valC);
+
+      if (valA > 0) {
+        document.getElementById("bench-speed-a").textContent = valA.toFixed(1);
+        document.getElementById("bench-bar-a").style.width = `${Math.min(100, (valA / scaleMax) * 100)}%`;
+      } else if (data.status === "completed") {
+        document.getElementById("bench-speed-a").textContent = "0.0";
+        document.getElementById("bench-bar-a").style.width = "0%";
       }
 
-      if (data.status === "running_b" && data.current_speed_mbps > 0) {
-        document.getElementById("bench-speed-b").textContent = data.current_speed_mbps.toFixed(1);
-        document.getElementById("bench-bar-b").style.width = `${Math.min(100, (data.current_speed_mbps / 100) * 100)}%`;
-      } else if (data.speed_b_mbps > 0) {
-        document.getElementById("bench-speed-b").textContent = data.speed_b_mbps.toFixed(1);
-        document.getElementById("bench-bar-b").style.width = `${Math.min(100, (data.speed_b_mbps / 100) * 100)}%`;
+      if (valB > 0) {
+        document.getElementById("bench-speed-b").textContent = valB.toFixed(1);
+        document.getElementById("bench-bar-b").style.width = `${Math.min(100, (valB / scaleMax) * 100)}%`;
+      } else if (data.status === "completed") {
+        document.getElementById("bench-speed-b").textContent = "0.0";
+        document.getElementById("bench-bar-b").style.width = "0%";
       }
 
-      if (data.speed_combined_mbps > 0) {
-        document.getElementById("bench-speed-combined").textContent = data.speed_combined_mbps.toFixed(1);
-        document.getElementById("bench-bar-combined").style.width = `${Math.min(100, (data.speed_combined_mbps / 100) * 100)}%`;
+      if (valC > 0) {
+        document.getElementById("bench-speed-combined").textContent = valC.toFixed(1);
+        document.getElementById("bench-bar-combined").style.width = `${Math.min(100, (valC / scaleMax) * 100)}%`;
       }
 
       if (data.status === "completed") {
@@ -481,8 +589,12 @@ document.addEventListener("DOMContentLoaded", () => {
         
         const badge = document.getElementById("bench-boost-badge");
         const val = document.getElementById("bench-boost-val");
-        val.textContent = `+${data.boost_percentage}%`;
-        badge.style.display = "block";
+        if (data.boost_percentage > 0) {
+          val.textContent = `+${data.boost_percentage}%`;
+          badge.style.display = "block";
+        } else {
+          badge.style.display = "none";
+        }
       } else if (data.status === "error") {
         clearInterval(benchPollTimer);
         btnStartBench.disabled = false;
@@ -496,6 +608,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Initialize
   loadInterfaces();
+  loadSpeedBoostStatus();
   setInterval(pollTelemetry, 1000);
 });
 

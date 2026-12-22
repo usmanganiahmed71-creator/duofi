@@ -50,6 +50,19 @@ WiSolution will auto-detect your active network adapters and launch a native des
 
 ---
 
+## 🔧 How It Works (Under the Hood)
+
+1. **Multi-Interface Socket Dispatch**: Normally Windows sends all internet traffic out of whichever adapter has the lowest route metric, leaving your second link idle. WiSolution runs a local HTTP/HTTPS & SOCKS5 proxy on `127.0.0.1:8989` and binds each outbound TCP socket directly to the local IP address of either Link 1 (Wi-Fi) or Link 2 (Hotspot/USB Tether). If a VPN/firewall (like Cloudflare WARP) blocks binding directly to a physical adapter, it automatically fails over so connections keep working.
+2. **Why Multi-Stream Traffic Feels Much Faster**: A single TCP connection can only use one network interface at a time, so a basic single-connection download only hits the speed of one link. When an app opens **multiple parallel streams**—such as browser parallel downloads, WiSolution's Turbo Downloader (which splits a file into byte-range chunks), streaming media, game updates, or torrents—each stream is routed across both links concurrently for additive speed.
+3. **Socket & OS Speed Optimizations**:
+   - **`TCP_NODELAY`**: Disables Nagle's algorithm on both client and remote proxy sockets to eliminate packet-coalescing delay on small packets and handshakes.
+   - **256 KB Buffer Pipelines**: Expands proxy transfer buffers and `SO_RCVBUF` / `SO_SNDBUF` to 256 KB so fast or higher-latency links can saturate their full bandwidth window.
+   - **1-Click Speed Boost Optimizer**: Enables Windows TCP Receive Window Auto-Tuning (`autotuninglevel=normal`) and `WeakHostSend` / `WeakHostReceive` multi-homing (when run as Administrator).
+   - **Multi-Stream Parallel Benchmark**: Tests Link 1 alone, Link 2 alone, and both simultaneously using 2–8 parallel streams per link so the combined throughput boost is measured accurately.
+   - **Browser Parallel Downloading Tip**: Enable `chrome://flags/#enable-parallel-downloading` (Chrome) or `edge://flags/#enable-parallel-downloading` (Edge) and relaunch so normal browser downloads split into parallel chunks automatically.
+
+---
+
 ## 🖥️ App Features
 
 | Feature | Description |
@@ -59,8 +72,9 @@ WiSolution will auto-detect your active network adapters and launch a native des
 | **Smart Adaptive Balancing** | Automatically shifts new connections to whichever connection is currently faster and less loaded. |
 | **Round-Robin (50/50)** | Alternates connections equally between both links. |
 | **Custom Weight Ratio** | Set an allocation slider (e.g. 70% Wi-Fi / 30% Mobile Hotspot) to protect mobile data plans. |
+| **Speed Boost Optimizer** | 1-click button for Windows TCP Auto-Tuning & WeakHost routing, live `TCP_NODELAY` / 256 KB buffer badges, and copyable Chrome/Edge parallel download flags. |
 | **Turbo Downloader** | Multi-part parallel chunk downloader that downloads chunks across both interfaces at the same time. |
-| **Speed Benchmark** | Live 3-phase test comparing Wi-Fi alone vs. Hotspot alone vs. Bonded aggregation. |
+| **Multi-Stream Speed Benchmark** | Live 3-phase parallel test (2–8 streams/link) comparing Link 1 vs. Link 2 vs. Bonded aggregation. |
 | **Windows Routing Optimizer** | 1-click button to tune Windows `WeakHostSend` & `WeakHostReceive` settings for optimal multi-homing. |
 
 ---

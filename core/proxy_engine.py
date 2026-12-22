@@ -6,15 +6,47 @@ import time
 
 logger = logging.getLogger("WiSolutionProxy")
 
+DEFAULT_BUFFER_SIZE = 262144  # 256 KB
+
 class ProxyEngine:
-    def __init__(self, load_balancer, host="127.0.0.1", port=8989, buffer_size=32768):
+    def __init__(self, load_balancer, host="127.0.0.1", port=8989, buffer_size=DEFAULT_BUFFER_SIZE):
         self.load_balancer = load_balancer
         self.host = host
         self.port = port
         self.buffer_size = buffer_size
+        self.socket_buf_size = buffer_size
+        self.tcp_nodelay = True
         self.is_running = False
         self.server_socket = None
         self.server_thread = None
+
+    def _tune_socket(self, sock):
+        """Apply low-latency and large-buffer TCP socket options."""
+        if not sock:
+            return
+        try:
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except OSError:
+            pass
+        try:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, self.socket_buf_size)
+        except OSError:
+            pass
+        try:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, self.socket_buf_size)
+        except OSError:
+            pass
+
+    def get_info(self):
+        return {
+            "host": self.host,
+            "port": self.port,
+            "is_running": self.is_running,
+            "buffer_size": self.buffer_size,
+            "buffer_size_kb": self.buffer_size // 1024,
+            "socket_buf_size": self.socket_buf_size,
+            "tcp_nodelay": self.tcp_nodelay,
+        }
 
     def start(self):
         if self.is_running:
@@ -44,6 +76,7 @@ class ProxyEngine:
         while self.is_running:
             try:
                 client_sock, client_addr = self.server_socket.accept()
+                self._tune_socket(client_sock)
                 t = threading.Thread(target=self._handle_client, args=(client_sock,), daemon=True)
                 t.start()
             except Exception:
@@ -80,8 +113,10 @@ class ProxyEngine:
             remote_sock.settimeout(5.0)
 
             try:
+                self._tune_socket(remote_sock)
                 remote_sock.bind((local_ip, 0))
                 remote_sock.connect((target_host, target_port))
+                self._tune_socket(remote_sock)
                 remote_sock.settimeout(None)
                 return cid, remote_sock
             except Exception as e:
@@ -96,7 +131,9 @@ class ProxyEngine:
         try:
             fallback_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             fallback_sock.settimeout(6.0)
+            self._tune_socket(fallback_sock)
             fallback_sock.connect((target_host, target_port))
+            self._tune_socket(fallback_sock)
             fallback_sock.settimeout(None)
             assigned_id = chosen_id or "a"
             logger.debug(f"Direct bound connection failed; successfully connected via system default route for {target_host}")

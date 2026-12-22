@@ -78,6 +78,7 @@ def create_app(detector, load_balancer, proxy_engine, proxy_manager, turbo_downl
         return jsonify({
             "timestamp": time.time(),
             "proxy_running": proxy_engine.is_running,
+            "proxy_tuning": proxy_engine.get_info() if hasattr(proxy_engine, "get_info") else {},
             "system_proxy_enabled": proxy_manager.is_enabled(),
             "proxy_port": proxy_engine.port,
             "load_balancer": lb_stats,
@@ -157,12 +158,124 @@ def create_app(detector, load_balancer, proxy_engine, proxy_manager, turbo_downl
 
     @app.route("/api/speedtest/start", methods=["POST"])
     def start_speedtest():
-        ok, msg = speed_tester.start_test()
+        data = request.json or {}
+        streams_per_link = data.get("streams_per_link", 4)
+        ok, msg = speed_tester.start_test(streams_per_link=streams_per_link)
         return jsonify({"status": "success" if ok else "error", "message": msg})
 
     @app.route("/api/speedtest/status")
     def speedtest_status():
         return jsonify(speed_tester.get_status())
+
+    def _get_tcp_autotuning_level():
+        try:
+            proc = subprocess.run(
+                ["netsh", "int", "tcp", "show", "global"],
+                capture_output=True, text=True, timeout=4
+            )
+            if proc.returncode == 0:
+                for line in proc.stdout.splitlines():
+                    if "receive window auto-tuning level" in line.lower():
+                        parts = line.split(":", 1)
+                        if len(parts) == 2:
+                            return parts[1].strip()
+        except Exception:
+            pass
+        return "unknown"
+
+    @app.route("/api/speed_boost/status")
+    def speed_boost_status():
+        autotuning = _get_tcp_autotuning_level()
+        proxy_info = proxy_engine.get_info() if hasattr(proxy_engine, "get_info") else {}
+        return jsonify({
+            "tcp_autotuning": autotuning,
+            "tcp_autotuning_optimal": autotuning.lower() == "normal",
+            "proxy_tuning": proxy_info,
+            "browser_flags": {
+                "chrome": "chrome://flags/#enable-parallel-downloading",
+                "edge": "edge://flags/#enable-parallel-downloading"
+            }
+        })
+
+    @app.route("/api/speed_boost", methods=["POST"])
+    def apply_speed_boost():
+        """
+        Applies Windows TCP receive-window auto-tuning (normal) and WeakHost multi-homing
+        if running with sufficient privileges, returning exact per-step outcomes.
+        """
+        actions = []
+
+        # 1. Windows TCP Auto-Tuning
+        current_autotuning = _get_tcp_autotuning_level()
+        if current_autotuning.lower() == "normal":
+            actions.append({
+                "name": "Windows TCP Auto-Tuning (normal)",
+                "success": True,
+                "requires_admin": False,
+                "message": "Already set to normal"
+            })
+        else:
+            try:
+                proc = subprocess.run(
+                    ["netsh", "int", "tcp", "set", "global", "autotuninglevel=normal"],
+                    capture_output=True, text=True, timeout=5
+                )
+                out_txt = (proc.stdout or proc.stderr or "").strip()
+                requires_admin = "elevation" in out_txt.lower() or "administrator" in out_txt.lower() or "access is denied" in out_txt.lower()
+                actions.append({
+                    "name": "Windows TCP Auto-Tuning (normal)",
+                    "success": proc.returncode == 0,
+                    "requires_admin": requires_admin,
+                    "message": "Enabled" if proc.returncode == 0 else (out_txt or "Failed")
+                })
+            except Exception as e:
+                actions.append({
+                    "name": "Windows TCP Auto-Tuning (normal)",
+                    "success": False,
+                    "requires_admin": False,
+                    "message": str(e)
+                })
+
+        # 2. WeakHost multi-homing on configured interfaces
+        lb_stats = load_balancer.get_stats()
+        names = []
+        if lb_stats["iface_a"]:
+            names.append(lb_stats["iface_a"]["name"])
+        if lb_stats["iface_b"]:
+            names.append(lb_stats["iface_b"]["name"])
+
+        for name in names:
+            cmd = f'Set-NetIPInterface -InterfaceAlias "{name}" -WeakHostSend Enabled -WeakHostReceive Enabled'
+            try:
+                proc = subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True, text=True, timeout=5)
+                err_txt = (proc.stderr or proc.stdout or "").strip()
+                requires_admin = "access is denied" in err_txt.lower() or "permissiondenied" in err_txt.lower() or "elevation" in err_txt.lower()
+                actions.append({
+                    "name": f"WeakHost routing ({name})",
+                    "success": proc.returncode == 0,
+                    "requires_admin": requires_admin,
+                    "message": "Enabled" if proc.returncode == 0 else (err_txt or "Failed")
+                })
+            except Exception as e:
+                actions.append({
+                    "name": f"WeakHost routing ({name})",
+                    "success": False,
+                    "requires_admin": False,
+                    "message": str(e)
+                })
+
+        autotuning = _get_tcp_autotuning_level()
+        all_ok = all(a["success"] for a in actions) if actions else False
+        any_admin = any(a["requires_admin"] for a in actions)
+
+        return jsonify({
+            "status": "success" if all_ok else "partial",
+            "requires_admin": any_admin,
+            "tcp_autotuning": autotuning,
+            "tcp_autotuning_optimal": autotuning.lower() == "normal",
+            "proxy_tuning": proxy_engine.get_info() if hasattr(proxy_engine, "get_info") else {},
+            "actions": actions
+        })
 
     @app.route("/api/optimize_routes", methods=["POST"])
     def optimize_routes():
