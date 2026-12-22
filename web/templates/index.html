@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WiSolution • Multi-Interface Bandwidth Aggregator</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="app-container">
+    
+    <!-- Top Navigation / Header -->
+    <header class="topbar glass">
+      <div class="brand">
+        <div class="logo-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
+            <path d="M1.42 9a16 16 0 0 1 21.16 0"></path>
+            <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+            <circle cx="12" cy="20" r="1.5" fill="currentColor"></circle>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>WiSolution</h1>
+          <span class="version-tag">DUAL-LINK BONDING</span>
+        </div>
+      </div>
+
+      <div class="header-center">
+        <nav class="nav-tabs">
+          <button class="nav-btn active" data-tab="dashboard">Live Aggregator</button>
+          <button class="nav-btn" data-tab="turbo">Turbo Downloader</button>
+          <button class="nav-btn" data-tab="benchmark">Speed Benchmark</button>
+          <button class="nav-btn" data-tab="guide">Connect Guide</button>
+        </nav>
+      </div>
+
+      <div class="header-actions">
+        <div class="status-pill" id="engine-status">
+          <span class="status-dot pulse"></span>
+          <span id="engine-status-text">AGGREGATING</span>
+        </div>
+        
+        <div class="system-proxy-toggle-wrap">
+          <span class="toggle-label">System Rerouting</span>
+          <label class="switch">
+            <input type="checkbox" id="system-proxy-switch">
+            <span class="slider round"></span>
+          </label>
+        </div>
+      </div>
+    </header>
+
+    <!-- Cloudflare WARP Notice Banner -->
+    <div id="warp-alert-banner" class="alert-banner warp-banner" style="display: none;">
+      <div class="banner-icon">⚡</div>
+      <div class="banner-content">
+        <strong>Cloudflare WARP Tunnel Detected:</strong>
+        <span>Cloudflare WARP is actively protecting your laptop. WiSolution has integrated your WARP interface. Note: If you want to bond physical Wi-Fi + Phone Hotspot directly without VPN restrictions, set WARP mode to 'DoH (DNS Only)' or pause WARP.</span>
+      </div>
+    </div>
+
+    <!-- Main Content Tabs -->
+    <main class="main-content">
+      
+      <!-- TAB 1: DASHBOARD -->
+      <section id="tab-dashboard" class="tab-panel active">
+        
+        <!-- Dual Interface Cards Grid -->
+        <div class="grid-2-col interfaces-grid">
+          
+          <!-- Interface A (Wi-Fi) -->
+          <div class="glass-card iface-card iface-a">
+            <div class="card-header">
+              <div class="iface-title">
+                <span class="iface-badge badge-a">LINK 1</span>
+                <h3>Primary Connection (Wi-Fi)</h3>
+              </div>
+              <span class="badge-type" id="iface-a-type">Wi-Fi</span>
+            </div>
+
+            <div class="selector-row">
+              <label for="select-iface-a">Select Adapter:</label>
+              <select id="select-iface-a" class="custom-select"></select>
+            </div>
+
+            <div class="card-meta">
+              <div class="meta-item">
+                <span class="meta-label">Hardware Device</span>
+                <span class="meta-val" id="iface-a-desc" title="Device Description">Detecting...</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">IPv4 Address</span>
+                <span class="meta-val mono" id="iface-a-ip">Detecting...</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Status</span>
+                <span class="meta-val highlight-a" id="iface-a-status">Detecting...</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Gateway</span>
+                <span class="meta-val mono" id="iface-a-gw">Detecting...</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Active Streams</span>
+                <span class="meta-val mono highlight-a" id="iface-a-conns">0</span>
+              </div>
+            </div>
+
+            <div class="speed-gauges">
+              <div class="gauge">
+                <span class="gauge-label">⬇ Download</span>
+                <div class="speed-number">
+                  <span class="speed-val" id="iface-a-rx">0.00</span>
+                  <span class="speed-unit">Mbps</span>
+                </div>
+              </div>
+              <div class="gauge">
+                <span class="gauge-label">⬆ Upload</span>
+                <div class="speed-number">
+                  <span class="speed-val" id="iface-a-tx">0.00</span>
+                  <span class="speed-unit">Mbps</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="total-bar">
+              <span>Total Session Data: <strong id="iface-a-total">0 MB</strong></span>
+            </div>
+          </div>
+
+          <!-- Interface B (Hotspot) -->
+          <div class="glass-card iface-card iface-b">
+            <div class="card-header">
+              <div class="iface-title">
+                <span class="iface-badge badge-b">LINK 2</span>
+                <h3>Secondary Connection (Hotspot)</h3>
+              </div>
+              <span class="badge-type" id="iface-b-type">Cellular / USB</span>
+            </div>
+
+            <div class="selector-row">
+              <label for="select-iface-b">Select Adapter:</label>
+              <select id="select-iface-b" class="custom-select"></select>
+            </div>
+
+            <div class="card-meta">
+              <div class="meta-item">
+                <span class="meta-label">Hardware Device</span>
+                <span class="meta-val" id="iface-b-desc" title="Device Description">Detecting...</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">IPv4 Address</span>
+                <span class="meta-val mono" id="iface-b-ip">Detecting...</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Status</span>
+                <span class="meta-val highlight-b" id="iface-b-status">Detecting...</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Gateway</span>
+                <span class="meta-val mono" id="iface-b-gw">Detecting...</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Active Streams</span>
+                <span class="meta-val mono highlight-b" id="iface-b-conns">0</span>
+              </div>
+            </div>
+
+            <div class="speed-gauges">
+              <div class="gauge">
+                <span class="gauge-label">⬇ Download</span>
+                <div class="speed-number">
+                  <span class="speed-val" id="iface-b-rx">0.00</span>
+                  <span class="speed-unit">Mbps</span>
+                </div>
+              </div>
+              <div class="gauge">
+                <span class="gauge-label">⬆ Upload</span>
+                <div class="speed-number">
+                  <span class="speed-val" id="iface-b-tx">0.00</span>
+                  <span class="speed-unit">Mbps</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="total-bar">
+              <span>Total Session Data: <strong id="iface-b-total">0 MB</strong></span>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Combined Total Stats Ribbon -->
+        <div class="glass-card combined-ribbon">
+          <div class="combined-metric">
+            <span class="metric-lbl">COMBINED AGGREGATED DOWNLOAD</span>
+            <div class="metric-val-big">
+              <span id="combined-rx">0.00</span>
+              <span class="metric-unit">Mbps</span>
+            </div>
+          </div>
+          <div class="combined-divider"></div>
+          <div class="combined-metric">
+            <span class="metric-lbl">COMBINED AGGREGATED UPLOAD</span>
+            <div class="metric-val-big">
+              <span id="combined-tx">0.00</span>
+              <span class="metric-unit">Mbps</span>
+            </div>
+          </div>
+          <div class="combined-divider"></div>
+          <div class="combined-metric">
+            <span class="metric-lbl">TOTAL CONCURRENT STREAMS</span>
+            <div class="metric-val-big">
+              <span id="combined-streams">0</span>
+              <span class="metric-unit">Sockets</span>
+            </div>
+          </div>
+          <div class="combined-actions">
+            <button id="btn-save-config" class="btn btn-primary">Apply Bonding</button>
+            <button id="btn-optimize-win" class="btn btn-outline" title="Optimize Windows multi-homed WeakHost routing">Tune Windows Routing</button>
+          </div>
+        </div>
+
+        <!-- Aggregator Strategy Settings & Live Chart -->
+        <div class="grid-chart-settings">
+          
+          <!-- Live Chart Card -->
+          <div class="glass-card chart-card">
+            <div class="chart-header">
+              <div class="chart-title">
+                <h4>Real-Time Bandwidth Distribution</h4>
+                <span class="chart-subtitle">Live dual-pipe throughput monitoring</span>
+              </div>
+              <div class="chart-legend">
+                <span class="legend-dot dot-a"></span> Wi-Fi
+                <span class="legend-dot dot-b"></span> Hotspot
+                <span class="legend-dot dot-total"></span> Combined
+              </div>
+            </div>
+            <div class="canvas-container">
+              <canvas id="bandwidthChart" width="800" height="260"></canvas>
+            </div>
+          </div>
+
+          <!-- Strategy Controls Card -->
+          <div class="glass-card strategy-card">
+            <div class="card-header">
+              <h4>Bonding Strategy</h4>
+            </div>
+
+            <div class="strategy-selector">
+              <div class="mode-option">
+                <input type="radio" id="mode-adaptive" name="mode" value="adaptive" checked>
+                <label for="mode-adaptive">
+                  <span class="mode-name">Smart Adaptive</span>
+                  <span class="mode-desc">Auto-routes to the faster & less congested link</span>
+                </label>
+              </div>
+
+              <div class="mode-option">
+                <input type="radio" id="mode-rr" name="mode" value="round_robin">
+                <label for="mode-rr">
+                  <span class="mode-name">Round-Robin (50 / 50)</span>
+                  <span class="mode-desc">Alternates every new socket connection equally</span>
+                </label>
+              </div>
+
+              <div class="mode-option">
+                <input type="radio" id="mode-weighted" name="mode" value="weighted">
+                <label for="mode-weighted">
+                  <span class="mode-name">Custom Weight Ratio</span>
+                  <span class="mode-desc">Allocate specific percentage per connection</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="slider-group" id="weight-slider-wrap" style="display: none;">
+              <div class="slider-header">
+                <span>Wi-Fi: <strong id="weight-val-a">70%</strong></span>
+                <span>Hotspot: <strong id="weight-val-b">30%</strong></span>
+              </div>
+              <input type="range" id="ratio-slider" min="10" max="90" value="70" class="custom-range">
+            </div>
+
+            <div class="affinity-option">
+              <label class="checkbox-container">
+                <input type="checkbox" id="domain-affinity-check" checked>
+                <span class="checkmark"></span>
+                <span class="chk-label">
+                  <strong>Domain Session Affinity</strong>
+                  <small>Keeps banking and login sessions on one link to prevent logout</small>
+                </span>
+              </label>
+            </div>
+
+          </div>
+
+        </div>
+
+      </section>
+
+      <!-- TAB 2: TURBO DOWNLOADER -->
+      <section id="tab-turbo" class="tab-panel">
+        <div class="glass-card">
+          <div class="tab-intro">
+            <h3>Parallel Chunk Turbo Accelerator</h3>
+            <p>Splits single file downloads into chunks and downloads them across Wi-Fi and Hotspot simultaneously for true 2x speedup.</p>
+          </div>
+
+          <div class="turbo-form">
+            <div class="form-group url-group">
+              <label for="turbo-url">File Download URL</label>
+              <input type="text" id="turbo-url" class="form-input" placeholder="https://example.com/largefile.zip or sample ISO..." value="https://speed.cloudflare.com/__down?bytes=50000000">
+            </div>
+
+            <div class="form-row">
+              <div class="form-group flex-1">
+                <label for="turbo-chunks">Parallel Chunks</label>
+                <select id="turbo-chunks" class="custom-select">
+                  <option value="4">4 Chunks (2 Wi-Fi + 2 Hotspot)</option>
+                  <option value="6" selected>6 Chunks (3 Wi-Fi + 3 Hotspot)</option>
+                  <option value="8">8 Chunks (4 Wi-Fi + 4 Hotspot)</option>
+                  <option value="12">12 Chunks (Max Parallelism)</option>
+                </select>
+              </div>
+
+              <div class="form-group flex-2">
+                <label for="turbo-save">Save Directory</label>
+                <input type="text" id="turbo-save" class="form-input" placeholder="Default: User Downloads folder">
+              </div>
+
+              <div class="form-group btn-align">
+                <button id="btn-start-turbo" class="btn btn-primary">Start Accelerated Download</button>
+                <button id="btn-cancel-turbo" class="btn btn-danger" style="display: none;">Cancel</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Turbo Progress Box -->
+          <div id="turbo-progress-box" class="turbo-progress-box" style="display: none;">
+            <div class="turbo-metrics-row">
+              <div class="t-metric">
+                <span class="t-lbl">Current Speed</span>
+                <span class="t-val" id="turbo-speed">0.00 Mbps</span>
+              </div>
+              <div class="t-metric">
+                <span class="t-lbl">Progress</span>
+                <span class="t-val" id="turbo-percent">0%</span>
+              </div>
+              <div class="t-metric">
+                <span class="t-lbl">Transferred</span>
+                <span class="t-val" id="turbo-downloaded">0 MB / 0 MB</span>
+              </div>
+              <div class="t-metric">
+                <span class="t-lbl">Via Wi-Fi (Link 1)</span>
+                <span class="t-val highlight-a" id="turbo-bytes-a">0 MB</span>
+              </div>
+              <div class="t-metric">
+                <span class="t-lbl">Via Hotspot (Link 2)</span>
+                <span class="t-val highlight-b" id="turbo-bytes-b">0 MB</span>
+              </div>
+            </div>
+
+            <div class="progress-bar-wrap">
+              <div class="progress-bar-fill" id="turbo-bar" style="width: 0%;"></div>
+            </div>
+
+            <div class="chunks-visualizer">
+              <h4>Parallel Chunk Egress Pipeline</h4>
+              <div id="chunks-container" class="chunks-grid"></div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- TAB 3: SPEED BENCHMARK -->
+      <section id="tab-benchmark" class="tab-panel">
+        <div class="glass-card">
+          <div class="tab-intro">
+            <h3>Live Connection Benchmark</h3>
+            <p>Measure throughput on Wi-Fi alone, Hotspot alone, and both bonded together to see your exact performance gain.</p>
+          </div>
+
+          <div class="benchmark-controls">
+            <button id="btn-start-bench" class="btn btn-primary btn-lg">Run Speed Benchmark</button>
+            <span id="bench-phase-label" class="phase-lbl">Ready to test</span>
+          </div>
+
+          <div class="bench-results-grid">
+            
+            <div class="bench-box">
+              <span class="bench-tag tag-a">Link 1 Alone</span>
+              <div class="bench-speed">
+                <span id="bench-speed-a">--</span>
+                <span class="unit">Mbps</span>
+              </div>
+              <div class="bench-note" id="bench-note-a"></div>
+              <div class="bench-bar-track">
+                <div class="bench-bar-fill fill-a" id="bench-bar-a" style="width: 0%;"></div>
+              </div>
+            </div>
+
+            <div class="bench-box">
+              <span class="bench-tag tag-b">Link 2 Alone</span>
+              <div class="bench-speed">
+                <span id="bench-speed-b">--</span>
+                <span class="unit">Mbps</span>
+              </div>
+              <div class="bench-note" id="bench-note-b"></div>
+              <div class="bench-bar-track">
+                <div class="bench-bar-fill fill-b" id="bench-bar-b" style="width: 0%;"></div>
+              </div>
+            </div>
+
+            <div class="bench-box highlight-box">
+              <span class="bench-tag tag-combined">WiSolution Aggregated</span>
+              <div class="bench-speed">
+                <span id="bench-speed-combined">--</span>
+                <span class="unit">Mbps</span>
+              </div>
+              <div class="bench-bar-track">
+                <div class="bench-bar-fill fill-combined" id="bench-bar-combined" style="width: 0%;"></div>
+              </div>
+              <div class="boost-badge" id="bench-boost-badge" style="display: none;">
+                🚀 <strong id="bench-boost-val">+0%</strong> Faster Combined
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: QUICK SETUP GUIDE -->
+      <section id="tab-guide" class="tab-panel">
+        <div class="glass-card">
+          <div class="tab-intro">
+            <h3>How to Connect Both Wi-Fi & Hotspot on a Laptop</h3>
+            <p>Because laptops have 1 built-in Wi-Fi radio, here are the easiest ways to establish two simultaneous internet uplinks in seconds:</p>
+          </div>
+
+          <div class="guide-steps-grid">
+            
+            <div class="step-card">
+              <div class="step-num">Method 1 (Recommended & 100% Free)</div>
+              <h4>Wi-Fi + Phone USB Tethering</h4>
+              <p>The fastest zero-cost setup with zero extra hardware:</p>
+              <ol>
+                <li>Keep your laptop connected to your regular <strong>Home/Office Wi-Fi</strong>.</li>
+                <li>Connect your Android or iPhone to your laptop using your standard <strong>USB charging cable</strong>.</li>
+                <li>On your phone, enable <strong>USB Tethering</strong>:
+                  <ul>
+                    <li><em>Android</em>: Settings ➔ Network & Internet ➔ Hotspot & Tethering ➔ Toggle <strong>USB Tethering</strong> ON.</li>
+                    <li><em>iPhone</em>: Settings ➔ Personal Hotspot ➔ Toggle ON (select "USB Only").</li>
+                  </ul>
+                </li>
+                <li>Windows instantly detects a new ultra-fast Ethernet/NDIS adapter!</li>
+                <li>Select Wi-Fi as Link 1 and the new phone adapter as Link 2 in WiSolution!</li>
+              </ol>
+            </div>
+
+            <div class="step-card">
+              <div class="step-num">Method 2</div>
+              <h4>Built-in Wi-Fi + USB Wi-Fi Dongle</h4>
+              <p>For a 100% wireless dual-network experience:</p>
+              <ol>
+                <li>Plug a compact USB Wi-Fi dongle ($5-$10) into any USB port.</li>
+                <li>Connect your primary built-in Wi-Fi to your <strong>Home Router SSID</strong>.</li>
+                <li>Connect the USB Wi-Fi adapter to your <strong>Phone's Mobile Hotspot SSID</strong>.</li>
+                <li>Both Wi-Fi networks will appear in WiSolution ready to bond!</li>
+              </ol>
+            </div>
+
+            <div class="step-card">
+              <div class="step-num">Method 3</div>
+              <h4>Wi-Fi + Ethernet Cable</h4>
+              <p>Bond your home fiber/cable internet with mobile data or a secondary ISP:</p>
+              <ol>
+                <li>Plug your wired LAN cable into the laptop's Ethernet port.</li>
+                <li>Connect Wi-Fi to your phone's wireless mobile hotspot.</li>
+                <li>Enjoy rock-solid redundant multi-gigabit bonded bandwidth.</li>
+              </ol>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+      <span>WiSolution v1.0.0 • Local Proxy Engine Port: <strong id="footer-port">8989</strong></span>
+      <span class="mono">Smart Traffic Aggregator for Windows</span>
+    </footer>
+
+  </div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
+
