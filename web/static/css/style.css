@@ -1280,3 +1280,18 @@ canvas {
   padding: 8px 10px;
 }
 
+.browser-script-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.chart-subtitle code {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--accent-a);
+  background: rgba(56, 189, 248, 0.08);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+

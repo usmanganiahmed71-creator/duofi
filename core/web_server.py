@@ -2,6 +2,7 @@ import os
 import time
 import subprocess
 from flask import Flask, jsonify, request, render_template, send_from_directory
+import configure_browsers
 
 def create_app(detector, load_balancer, proxy_engine, proxy_manager, turbo_downloader, speed_tester):
     # Set templates and static folder relative to wisolution root
@@ -276,6 +277,38 @@ def create_app(detector, load_balancer, proxy_engine, proxy_manager, turbo_downl
             "proxy_tuning": proxy_engine.get_info() if hasattr(proxy_engine, "get_info") else {},
             "actions": actions
         })
+
+    @app.route("/api/browsers/status")
+    def browsers_status():
+        state = configure_browsers.get_browser_proxy_status(
+            host=proxy_engine.host,
+            port=proxy_engine.port
+        )
+        return jsonify(state)
+
+    @app.route("/api/browsers/configure", methods=["POST"])
+    def browsers_configure():
+        data = request.json or {}
+        action = data.get("action", "enable")
+        configure_env = bool(data.get("configure_env", True))
+        configure_firefox = bool(data.get("configure_firefox", True))
+
+        if action == "disable":
+            result = configure_browsers.disable_all_browsers(
+                host=proxy_engine.host,
+                port=proxy_engine.port
+            )
+            return jsonify(result)
+        elif action == "enable":
+            result = configure_browsers.enable_all_browsers(
+                host=proxy_engine.host,
+                port=proxy_engine.port,
+                configure_env=configure_env,
+                configure_firefox=configure_firefox
+            )
+            return jsonify(result)
+        else:
+            return jsonify({"status": "error", "message": "Invalid action. Use 'enable' or 'disable'."}), 400
 
     @app.route("/api/optimize_routes", methods=["POST"])
     def optimize_routes():

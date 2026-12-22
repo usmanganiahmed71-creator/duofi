@@ -173,6 +173,110 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+  // All-Browser System Proxy Script Controls
+  const btnBrowsersEnable = document.getElementById("btn-browsers-enable");
+  const btnBrowsersDisable = document.getElementById("btn-browsers-disable");
+  const browsersFeedback = document.getElementById("browsers-feedback");
+
+  function renderBrowserProxyStatus(state) {
+    if (!state) return;
+
+    const spPill = document.getElementById("badge-br-sysproxy");
+    const spVal = document.getElementById("badge-br-sysproxy-val");
+    if (spPill && spVal && state.system_proxy) {
+      spPill.classList.remove("active", "warn");
+      if (state.system_proxy.matches_wisolution) {
+        spVal.textContent = `Active (${state.proxy_address})`;
+        spPill.classList.add("active");
+      } else if (state.system_proxy.enabled) {
+        spVal.textContent = `Other (${state.system_proxy.server || "custom"})`;
+        spPill.classList.add("warn");
+      } else {
+        spVal.textContent = "Disabled";
+      }
+      if (typeof systemProxySwitch !== "undefined" && systemProxySwitch) {
+        systemProxySwitch.checked = Boolean(state.system_proxy.enabled);
+      }
+    }
+
+    const envPill = document.getElementById("badge-br-env");
+    const envVal = document.getElementById("badge-br-env-val");
+    if (envPill && envVal && state.env_vars) {
+      envPill.classList.remove("active", "warn");
+      if (state.env_vars.configured) {
+        envVal.textContent = "Configured";
+        envPill.classList.add("active");
+      } else {
+        envVal.textContent = "Not Set";
+      }
+    }
+
+    const ffPill = document.getElementById("badge-br-firefox");
+    const ffVal = document.getElementById("badge-br-firefox-val");
+    if (ffPill && ffVal && state.firefox) {
+      ffPill.classList.remove("active", "warn");
+      if (state.firefox.profiles_found === 0) {
+        ffVal.textContent = "No Profiles";
+      } else if (state.firefox.configured) {
+        ffVal.textContent = `${state.firefox.configured_profiles.length}/${state.firefox.profiles_found} Configured`;
+        ffPill.classList.add("active");
+      } else {
+        ffVal.textContent = `${state.firefox.profiles_found} Found (Not Set)`;
+      }
+    }
+  }
+
+  async function loadBrowserProxyStatus() {
+    try {
+      const res = await fetch("/api/browsers/status");
+      const data = await res.json();
+      renderBrowserProxyStatus(data);
+    } catch (err) {
+      console.error("Browser proxy status error:", err);
+    }
+  }
+
+  async function runBrowserProxyAction(action) {
+    if (btnBrowsersEnable) btnBrowsersEnable.disabled = true;
+    if (btnBrowsersDisable) btnBrowsersDisable.disabled = true;
+    try {
+      const res = await fetch("/api/browsers/configure", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action })
+      });
+      const data = await res.json();
+      if (data.state) renderBrowserProxyStatus(data.state);
+
+      if (browsersFeedback) {
+        browsersFeedback.style.display = "block";
+        browsersFeedback.classList.remove("ok", "warn");
+        const summary = (data.actions || []).map(a =>
+          `${a.success ? "✓" : "⚠"} ${a.step}: ${a.message}`
+        ).join(" • ");
+        browsersFeedback.classList.add(data.status === "success" ? "ok" : "warn");
+        browsersFeedback.textContent = summary || (data.message || "Done");
+      }
+    } catch (err) {
+      if (browsersFeedback) {
+        browsersFeedback.style.display = "block";
+        browsersFeedback.classList.remove("ok");
+        browsersFeedback.classList.add("warn");
+        browsersFeedback.textContent = "Failed to configure system browser proxy: " + err;
+      }
+    } finally {
+      if (btnBrowsersEnable) btnBrowsersEnable.disabled = false;
+      if (btnBrowsersDisable) btnBrowsersDisable.disabled = false;
+    }
+  }
+
+  if (btnBrowsersEnable) {
+    btnBrowsersEnable.addEventListener("click", () => runBrowserProxyAction("enable"));
+  }
+  if (btnBrowsersDisable) {
+    btnBrowsersDisable.addEventListener("click", () => runBrowserProxyAction("disable"));
+  }
+
   // Select Interface Dropdowns
   const selectA = document.getElementById("select-iface-a");
   const selectB = document.getElementById("select-iface-b");
@@ -609,6 +713,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Initialize
   loadInterfaces();
   loadSpeedBoostStatus();
+  loadBrowserProxyStatus();
   setInterval(pollTelemetry, 1000);
 });
 

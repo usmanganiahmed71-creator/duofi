@@ -347,6 +347,50 @@
           </div>
         </div>
 
+        <!-- System-Wide Browser Access Script Card -->
+        <div class="glass-card boost-optimizer-card">
+          <div class="boost-opt-header">
+            <div>
+              <h4>All-Browser System Proxy Script</h4>
+              <span class="chart-subtitle">Run <code>configure_browsers.py</code> to set Windows proxy, user env vars (<code>HTTP_PROXY</code>, <code>HTTPS_PROXY</code>, <code>ALL_PROXY</code>, <code>NO_PROXY</code>), and Firefox <code>user.js</code> with automatic backup &amp; restore</span>
+            </div>
+            <div class="browser-script-actions">
+              <button id="btn-browsers-enable" class="btn btn-primary">Enable for All Browsers</button>
+              <button id="btn-browsers-disable" class="btn btn-outline">Restore Defaults</button>
+            </div>
+          </div>
+
+          <div class="boost-badges">
+            <div class="boost-status-pill" id="badge-br-sysproxy">
+              <span class="b-dot"></span>
+              <span>Windows Proxy: <strong id="badge-br-sysproxy-val">Checking...</strong></span>
+            </div>
+            <div class="boost-status-pill" id="badge-br-env">
+              <span class="b-dot"></span>
+              <span>User Env Vars: <strong id="badge-br-env-val">Checking...</strong></span>
+            </div>
+            <div class="boost-status-pill" id="badge-br-firefox">
+              <span class="b-dot"></span>
+              <span>Firefox: <strong id="badge-br-firefox-val">Checking...</strong></span>
+            </div>
+          </div>
+
+          <div id="browsers-feedback" class="boost-feedback" style="display: none;"></div>
+
+          <div class="flag-list">
+            <div class="flag-item">
+              <span class="flag-browser">Enable</span>
+              <code class="mono">python3 configure_browsers.py enable</code>
+              <button class="btn-copy" data-copy="python3 configure_browsers.py enable">Copy</button>
+            </div>
+            <div class="flag-item">
+              <span class="flag-browser">Restore</span>
+              <code class="mono">python3 configure_browsers.py disable</code>
+              <button class="btn-copy" data-copy="python3 configure_browsers.py disable">Copy</button>
+            </div>
+          </div>
+        </div>
+
       </section>
 
       <!-- TAB 2: TURBO DOWNLOADER -->

@@ -79,8 +79,22 @@ WiSolution will auto-detect your active network adapters and launch a native des
 
 ---
 
-## ⚙️ Manual Proxy Usage (Optional)
-If you prefer configuring individual apps (e.g. Chrome, Firefox, Telegram, Torrent clients, or command line tools) rather than the whole system:
+## ⚙️ All-Browser System Proxy Script & Manual Proxy
+
+Run [configure_browsers.py](configure_browsers.py) (or click **Enable for All Browsers** / **Restore Defaults** inside the dashboard) to automatically configure all browsers and proxy-aware tools on Windows without admin privileges:
+
+```bash
+python3 configure_browsers.py enable   # Backup & configure Windows proxy, env vars, and Firefox user.js
+python3 configure_browsers.py status   # Show current configuration
+python3 configure_browsers.py disable  # Restore your exact original settings
+```
+
+What it updates (and cleanly reverts on `disable`, using a backup in `%LOCALAPPDATA%\WiSolution\browser_proxy_backup.json`):
+- **Windows Internet Settings** (`HKCU\...\Internet Settings` + WinInet refresh) — picked up immediately by Chrome, Edge, Brave, Opera, Vivaldi, and WebView2.
+- **User Environment Variables** (`HKCU\Environment` + `WM_SETTINGCHANGE` broadcast) — sets `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, and `NO_PROXY`.
+- **Firefox Profiles** — adds/removes a delimited WiSolution block in `user.js` without overwriting your existing prefs (restart Firefox to apply).
+
+If you prefer configuring individual apps manually:
 - **HTTP/HTTPS Proxy**: `127.0.0.1:8989`
 - **SOCKS5 Proxy**: `127.0.0.1:8989`
 
@@ -96,6 +110,7 @@ curl -x http://127.0.0.1:8989 https://api.ipify.org
 ```
 wisolution/
 ├── app.py                      # Main entrypoint & desktop app launcher
+├── configure_browsers.py       # System-wide browser & env-var proxy configurator
 ├── run.bat                     # Windows 1-click launcher
 ├── requirements.txt            # Python dependencies
 ├── core/
